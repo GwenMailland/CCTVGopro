@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>CCTV Live</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0a0a0a;
+      color: #ccc;
+      font-family: monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 12px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #333;
+    }
+    .dot.live { background: #e00; animation: blink 1.2s infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    h1 { font-size: 13px; letter-spacing: 3px; color: #888; text-transform: uppercase; }
+    video {
+      width: 100%;
+      max-width: 860px;
+      background: #000;
+      border: 1px solid #222;
+    }
+    #status {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #444;
+      height: 16px;
+    }
+    #time {
+      font-size: 11px;
+      color: #333;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="dot" id="dot"></div>
+    <h1>CCTV &mdash; GoPro Live</h1>
+  </header>
+
+  <video id="video" controls autoplay playsinline muted></video>
+
+  <p id="status">Connexion...</p>
+  <p id="time"></p>
+
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <script>
+    var video  = document.getElementById('video');
+    var status = document.getElementById('status');
+    var dot    = document.getElementById('dot');
+    var timeEl = document.getElementById('time');
+    var src    = 'gopro.m3u8';
+
+    // Horloge
+    setInterval(function() {
+      timeEl.textContent = new Date().toLocaleTimeString('fr-FR');
+    }, 1000);
+
+    function setLive(on) {
+      dot.className = on ? 'dot live' : 'dot';
+      status.textContent = on ? 'En direct' : 'Reconnexion...';
+    }
+
+    if (Hls.isSupported()) {
+      var hls = new Hls({ lowLatencyMode: false, enableWorker: true });
+      hls.loadSource(src);
+      hls.attachMedia(video);
+
+      hls.on(Hls.Events.MANIFEST_PARSED, function() {
+        setLive(true);
+        video.play();
+      });
+
+      hls.on(Hls.Events.ERROR, function(e, data) {
+        if (data.fatal) {
+          setLive(false);
+          setTimeout(function() {
+            hls.loadSource(src);
+            hls.startLoad();
+          }, 3000);
+        }
+      });
+
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      // Safari iOS — support HLS natif
+      video.src = src;
+      video.addEventListener('loadedmetadata', function() { setLive(true); video.play(); });
+      video.addEventListener('error', function() {
+        setLive(false);
+        setTimeout(function() { video.load(); video.play(); }, 3000);
+      });
+    } else {
+      status.textContent = 'Navigateur non compatible. Utilise Safari sur iPhone.';
+    }
+  </script>
+</body>
+</html>
